@@ -40,6 +40,7 @@ if (main) {
     return { x, y };
   };
 
+  let maxScroll = 0, sy = scrollY;
   let total = 0, mainY = 0, ys = [], xs = [], stops = [], step = 6, compact = false;
 
   // y -> length along the route (the route only ever moves downwards)
@@ -103,18 +104,39 @@ if (main) {
     pts.push(end);
 
     let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    const segs = [];
     for (let i = 1; i < pts.length; i++) {
       // long, gentle handles so every bend is a wide, smooth turn
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i], k = (by - ay) * (ax === bx ? 0.5 : 0.74);
-      d += `C${ax.toFixed(1)} ${(ay + k).toFixed(1)} ${bx.toFixed(1)} ${(by - k).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+      const s = [ax, ay, ax, ay + k, bx, by - k, bx, by].map((v) => +v.toFixed(1));
+      segs.push(s);
+      d += `C${s[2]} ${s[3]} ${s[4]} ${s[5]} ${s[6]} ${s[7]}`;
     }
     for (const p of [road, lane, glow, ink]) p.setAttribute('d', d);
 
-    total = ink.getTotalLength();
+    // Sample the road in JS. Asking the browser for thousands of points along a
+    // long path (getPointAtLength) takes seconds and freezes the page on load.
+    const px = [+pts[0][0].toFixed(1)], py = [+pts[0][1].toFixed(1)], pl = [0];
+    for (const s of segs) {
+      const m = Math.max(8, Math.ceil((Math.abs(s[6] - s[0]) + Math.abs(s[7] - s[1])) / 2));
+      for (let j = 1; j <= m; j++) {
+        const t = j / m, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+        const x = a * s[0] + b * s[2] + c * s[4] + e * s[6], y = a * s[1] + b * s[3] + c * s[5] + e * s[7];
+        pl.push(pl[pl.length - 1] + Math.hypot(x - px[px.length - 1], y - py[py.length - 1]));
+        px.push(x); py.push(y);
+      }
+    }
+    total = ink.getTotalLength(); // one call, so the dash lengths match the drawn path exactly
+    const scale = pl[pl.length - 1] / Math.max(1e-6, total);
     const n = Math.ceil(total / 6);
     step = total / n;
     xs = []; ys = [];
-    for (let i = 0; i <= n; i++) { const p = ink.getPointAtLength(i * step); xs.push(p.x); ys.push(p.y); }
+    for (let i = 0, j = 0; i <= n; i++) {
+      const L = i * step * scale;
+      while (j < pl.length - 2 && pl[j + 1] < L) j++;
+      const f = Math.min(1, Math.max(0, (L - pl[j]) / Math.max(1e-6, pl[j + 1] - pl[j])));
+      xs.push(px[j] + (px[j + 1] - px[j]) * f); ys.push(py[j] + (py[j + 1] - py[j]) * f);
+    }
     for (const p of [glow, ink]) { p.style.strokeDasharray = `${total} ${total + 10}`; }
 
     // colour changes along the road, one colour per section
@@ -140,6 +162,7 @@ if (main) {
     stops.push({ len: total, node: fin, color: last.color, end: true });
 
     svg.classList.toggle('compact', compact);
+    maxScroll = document.documentElement.scrollHeight - innerHeight;
   };
 
   let raf = 0, dirty = true;
@@ -148,10 +171,9 @@ if (main) {
     if (dirty) { dirty = false; build(); }
     if (!total) return;
     const vh = innerHeight;
-    const maxScroll = document.documentElement.scrollHeight - vh;
     // the pen sits a little below the middle of the screen, and catches up to the
     // very end of the road during the last screen of scrolling
-    const tip = scrollY + vh * 0.62 + vh * 0.38 * clamp01((scrollY - (maxScroll - vh)) / vh);
+    const tip = sy + vh * 0.62 + vh * 0.38 * clamp01((sy - (maxScroll - vh)) / vh);
     const len = reduce ? total : lengthAtY(tip - mainY);
     ink.style.strokeDashoffset = glow.style.strokeDashoffset = (total - len).toFixed(1);
 
@@ -169,10 +191,17 @@ if (main) {
   const queue = () => { if (!raf) raf = requestAnimationFrame(update); };
   const rebuild = () => { dirty = true; queue(); };
 
-  addEventListener('scroll', queue, { passive: true });
+  addEventListener('scroll', () => { sy = scrollY; queue(); }, { passive: true });
   addEventListener('resize', rebuild);
   addEventListener('load', rebuild);
   if (document.fonts) document.fonts.ready.then(rebuild);
-  if ('ResizeObserver' in window) new ResizeObserver(rebuild).observe(main);
+  // images and fonts arriving change the page height many times while it loads:
+  // rebuild only when the size really changed
+  let lastW = 0, lastH = 0;
+  if ('ResizeObserver' in window) new ResizeObserver(() => {
+    const w = main.clientWidth, h = main.offsetHeight;
+    if (w === lastW && Math.abs(h - lastH) < 1) return;
+    lastW = w; lastH = h; rebuild();
+  }).observe(main);
   update();
 }

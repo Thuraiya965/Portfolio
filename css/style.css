@@ -297,7 +297,8 @@ html.no-webgl .tweak, html.no-webgl .orbit-labels { display: none; }
 .sub-h .mono { font-size: 12.5px; color: var(--c); letter-spacing: .02em; text-transform: uppercase; }
 
 /* section-to-section motion: content slides in from the right as a section
-   arrives and drifts left as it leaves (driven by js: --in / --out), while the
+   arrives and drifts left as it leaves (js writes the same formula inline on the
+   children, which is much cheaper than changing --in / --out per frame), while the
    technology ball behind the page rebuilds itself for the next section */
 html.flow .sec, html.flow .hero { --in: 1; --out: 0; }
 html.flow .sec > *, html.flow .hero-copy {

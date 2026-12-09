@@ -25,7 +25,12 @@ function softwareGL(renderer) {
   } catch { return false; }
 }
 
-function init() {
+// let the browser paint and handle input between the heavy start-up steps
+const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+async function init() {
+  // paint the page first: creating the 3D context can take a few hundred ms
+  await breathe();
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -42,6 +47,7 @@ function init() {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
   camera.position.set(0, 0, 13);
 
+  await breathe();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
@@ -122,6 +128,7 @@ function init() {
   const pathLine = new THREE.LineLoop(pathGeo, new THREE.LineBasicMaterial({ color: 0x16182b, transparent: true, opacity: 0.0, depthWrite: false }));
   world.add(pathLine);
 
+  await breathe();
   // ---- glyphs ----
   const TUBE = 0.078;
   const up = new THREE.Vector3(0, 1, 0);
@@ -171,6 +178,7 @@ function init() {
     label.className = 'orbit-label';
     label.style.setProperty('--lc', g.color);
     label.textContent = './' + g.name;
+    label.style.opacity = '0'; // the first frame places and fades it in
     labelsWrap.appendChild(label);
 
     return { g, i, holder, body, glow, hit, mat, label, hover: 0, spin: 0, spinV: 0, phase: Math.random() * 6 };
@@ -309,7 +317,7 @@ function init() {
   let t = 0, angle = 0, running = false, visible = true, started = performance.now();
   let camX = 0, camY = 0;
   const v = new THREE.Vector3(), proj = new THREE.Vector3();
-  let frames = 0, slowSum = 0, tuned = false;
+  let frames = 0, slowSum = 0, tuned = false, compiled = false;
 
   const easeOutBack = (x) => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -318,6 +326,7 @@ function init() {
     if (!running) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     t += dt;
+    if (frames === 0) started = performance.now(); // intro timing starts with the first visible frame
     const since = (performance.now() - started) / 1000;
 
     if (pointerIn && !drag) setHover(pick());
@@ -386,7 +395,7 @@ function init() {
 
     renderer.render(scene, camera);
 
-    if (frames === 0) { root.classList.remove('is-booting'); root.classList.add('has-3d'); }
+    if (frames === 0) { root.classList.remove('is-booting', 'no-webgl'); root.classList.add('has-3d'); }
     // if the device struggles, drop resolution once
     if (!tuned && frames > 20 && frames < 110) { slowSum += dt; }
     if (!tuned && frames === 110) {
@@ -397,7 +406,7 @@ function init() {
     requestAnimationFrame(frame);
   }
   function wake() {
-    if (running || !visible || document.hidden) return;
+    if (!compiled || running || !visible || document.hidden) return;
     running = true; clock.getDelta();
     requestAnimationFrame(frame);
   }
@@ -412,7 +421,11 @@ function init() {
 
   resize();
   syncInputs();
+  // compile the shaders in the background (no freeze on the first frame), then start
+  await breathe();
+  try { await renderer.compileAsync(scene, camera); } catch { /* the first render compiles them instead */ }
+  compiled = true;
   wake();
 }
 
-try { init(); } catch (err) { console.error(err); fallback(); }
+init().catch((err) => { console.error(err); fallback(); });

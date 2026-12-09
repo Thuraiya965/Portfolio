@@ -228,6 +228,17 @@ function softwareGL(renderer) {
   } catch { return false; }
 }
 
+// The text halo colour goes straight onto the few elements that use it.
+// Setting it on <html> made the browser restyle the whole page on every
+// frame of a section hand-over.
+let haloEls = null, lastHalo = '';
+const setHalo = (v) => {
+  if (v === lastHalo) return;
+  lastHalo = v;
+  if (!haloEls) haloEls = [...document.querySelectorAll('.sec-path, .sec-head h2, .sec-lede, .sub-h, .hero-copy')];
+  for (const el of haloEls) el.style.setProperty('--halo', v);
+};
+
 // page colours follow the scroll even without WebGL
 let paintBackdrop = () => {};
 
@@ -245,7 +256,7 @@ function init() {
     backdrop.style.setProperty('--g1', css(g[0]));
     backdrop.style.setProperty('--g2', css(g[1]));
     backdrop.style.setProperty('--g3', css(g[2]));
-    root.style.setProperty('--halo', css(g[1].clone().lerp(new THREE.Color(1, 1, 1), 0.25)));
+    setHalo(css(g[1].clone().lerp(new THREE.Color(1, 1, 1), 0.25)));
   };
 
   // ---------- scroll position -> state ----------
@@ -254,9 +265,13 @@ function init() {
     vw = innerWidth; vh = innerHeight;
     tops = sections.map((s) => s.getBoundingClientRect().top + scrollY);
   };
+  // scroll position, taken from the scroll event: reading scrollY inside the
+  // animation frame can force a layout after other scripts changed styles
+  let scrollPos = scrollY;
+  addEventListener('scroll', () => { scrollPos = scrollY; }, { passive: true });
   // 0 = hero, 1 = projects ... ; the fraction is how far through a hand-over we are
   const stateAt = () => {
-    const c = scrollY + vh * 0.5;
+    const c = scrollPos + vh * 0.5;
     let s = 0;
     for (let i = 1; i < tops.length; i++) s += clamp01((c - (tops[i] - vh * 0.45)) / (vh * 0.75));
     return s;
@@ -337,10 +352,13 @@ function init() {
   const N = vw < 760 ? 4200 : 8000;
   const shapes = buildShapes(N);
   const geo = new THREE.BufferGeometry();
-  const posArr = new Float32Array(shapes.dust);
+  // the hand-over between two shapes runs on the GPU: position holds shape A,
+  // aB holds shape B, and the vertex shader blends them with the vortex swirl
+  const posArr = new Float32Array(shapes.dust), bArr = new Float32Array(shapes.dust);
   const rnd = new Float32Array(N), spark = new Float32Array(N);
   for (let i = 0; i < N; i++) { rnd[i] = rand(); spark[i] = rand() < 0.16 ? 1 : 0; }
   geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('aB', new THREE.BufferAttribute(bArr, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
   geo.setAttribute('aSpark', new THREE.BufferAttribute(spark, 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 6);
@@ -348,12 +366,24 @@ function init() {
     uniforms: {
       uTime: { value: 0 }, uSize: { value: 0.03 }, uPix: { value: 800 }, uAlpha: { value: 1 },
       uC1: { value: col('#ef5a4c') }, uC2: { value: col('#f8a982') }, uSpark: { value: col('#fff6ea') },
+      uP: { value: 0 }, uSwirl: { value: 1 },
     },
-    vertexShader: `attribute float aRnd; attribute float aSpark;
+    vertexShader: `attribute float aRnd; attribute float aSpark; attribute vec3 aB;
       uniform float uTime; uniform float uSize; uniform float uPix; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uSpark;
+      uniform float uP; uniform float uSwirl;
       varying vec3 vCol; varying float vA;
       void main(){
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        // rebuild sweeps from the top down; mid-way the points swirl out into a vortex
+        float d = clamp(0.5 - position.y * 0.32 + (aRnd - 0.5) * 0.3, 0.0, 1.0);
+        float q = clamp(uP * 1.6 - d * 0.6, 0.0, 1.0);
+        float e = q * q * (3.0 - 2.0 * q), sw = sin(3.14159265 * q);
+        vec3 p = position + (aB - position) * e;
+        if (sw > 0.0001) {
+          float grow = 1.0 + sw * (0.22 + aRnd * 0.45);
+          float ang = sw * (1.4 + aRnd * 1.8) * uSwirl, ca = cos(ang), sa = sin(ang);
+          p = vec3((p.x * ca - p.z * sa) * grow, p.y * (1.0 + sw * 0.25) + sw * (aRnd - 0.5) * 0.6, (p.x * sa + p.z * ca) * grow);
+        }
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float tw = 0.62 + 0.38 * sin(uTime * (1.4 + aRnd * 3.2) + aRnd * 47.0);
         float s = uSize * (aSpark > 0.5 ? 1.55 : 1.0) * (0.55 + aRnd * 0.9) * (aSpark > 0.5 ? tw : 0.85 + tw * 0.15);
         gl_PointSize = max(1.0, s * uPix / -mv.z);
@@ -393,24 +423,13 @@ function init() {
   };
 
   // ---------- composing the particles ----------
-  let dirty = true, lastA = -1, lastB = -1, lastP = -1;
+  // only the two shapes are uploaded when they change; the blend itself is in the shader
+  let dirty = true, curA = shapes.dust, curB = shapes.dust;
   const compose = (A, B, p, swirlDir) => {
-    for (let i = 0; i < N; i++) {
-      const k = i * 3, ay = A[k + 1];
-      const d = clamp01(0.5 - ay * 0.32 + (rnd[i] - 0.5) * 0.3); // rebuild sweeps from the top down
-      const q = clamp01(p * 1.6 - d * 0.6);
-      const e = smooth(q), s = Math.sin(Math.PI * q);
-      let x = A[k] + (B[k] - A[k]) * e, y = ay + (B[k + 1] - ay) * e, z = A[k + 2] + (B[k + 2] - A[k + 2]) * e;
-      if (s > 0.0001) {
-        const grow = 1 + s * (0.22 + rnd[i] * 0.45);
-        const ang = s * (1.4 + rnd[i] * 1.8) * swirlDir;
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        const nx = (x * ca - z * sa) * grow, nz = (x * sa + z * ca) * grow;
-        x = nx; z = nz; y = y * (1 + s * 0.25) + s * (rnd[i] - 0.5) * 0.6;
-      }
-      posArr[k] = x; posArr[k + 1] = y; posArr[k + 2] = z;
-    }
-    geo.attributes.position.needsUpdate = true;
+    if (A !== curA) { curA = A; posArr.set(A); geo.attributes.position.needsUpdate = true; }
+    if (B !== curB) { curB = B; bArr.set(B); geo.attributes.aB.needsUpdate = true; }
+    ptsMat.uniforms.uP.value = p;
+    ptsMat.uniforms.uSwirl.value = swirlDir;
   };
 
   // ---------- pointer + scroll feel ----------
@@ -436,7 +455,7 @@ function init() {
     const pe = smooth(p);
 
     // scroll speed spins the orb a little faster
-    const sv = (scrollY - lastScroll) / Math.max(dt, 1e-3); lastScroll = scrollY;
+    const sv = (scrollPos - lastScroll) / Math.max(dt, 1e-3); lastScroll = scrollPos;
     vel += (Math.min(3000, Math.abs(sv)) - vel) * Math.min(1, dt * 3);
     if (!reduce) yaw += dt * (0.13 + vel / 2400);
 
@@ -444,12 +463,9 @@ function init() {
     if (intro < 1) {
       intro = Math.min(1, intro + dt / 1.9);
       compose(shapes.dust, shapes[STATES[a].shape], smooth(intro), 1);
-      lastA = -1;
-    } else if (dirty || a !== lastA || b !== lastB || Math.abs(p - lastP) > 0.0004) {
-      if (p === 0) posArr.set(shapes[STATES[a].shape]), (geo.attributes.position.needsUpdate = true);
-      else compose(shapes[STATES[a].shape], shapes[STATES[b].shape], p, a % 2 ? -1 : 1);
-      lastA = a; lastB = b; lastP = p; dirty = false;
-    }
+    } else if (p === 0) compose(shapes[STATES[a].shape], curB, 0, 1);
+    else compose(shapes[STATES[a].shape], shapes[STATES[b].shape], p, a % 2 ? -1 : 1);
+    dirty = false;
 
     // colours
     const A = STATES[a], B = STATES[b];
@@ -493,8 +509,18 @@ function init() {
   addEventListener('load', () => { measure(); dirty = true; });
 
   resize();
-  root.classList.add('orb-on');
-  wake();
+  // compile the shaders in the background, wait until the hero orbit has said
+  // where its centre is (so the ball does not jump), then fade the ball in
+  const go = () => {
+    let n = 0;
+    const ready = () => {
+      if (!window.__heroOrbit && n++ < 90) return requestAnimationFrame(ready);
+      root.classList.add('orb-on');
+      wake();
+    };
+    ready();
+  };
+  Promise.resolve(renderer.compileAsync ? renderer.compileAsync(scene, camera) : 0).then(go, go);
   return true;
 }
 
@@ -512,12 +538,16 @@ function fallbackColours() {
     const t = b === a ? 0 : smooth(s - a);
     const g = [0, 1, 2].map((k) => mixHex(STATES[a].bg[k], STATES[b].bg[k], t));
     backdrop.style.setProperty('--g1', css(g[0])); backdrop.style.setProperty('--g2', css(g[1])); backdrop.style.setProperty('--g3', css(g[2]));
-    root.style.setProperty('--halo', css(g[1].clone().lerp(new THREE.Color(1, 1, 1), 0.25)));
+    setHalo(css(g[1].clone().lerp(new THREE.Color(1, 1, 1), 0.25)));
   };
   addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(run); }, { passive: true });
   run();
 }
 
-let ok = false;
-try { ok = init(); } catch (err) { console.error(err); }
-if (!ok) fallbackColours();
+// start after the page and the hero orbit have had a chance to paint
+const boot = () => {
+  let ok = false;
+  try { ok = init(); } catch (err) { console.error(err); }
+  if (!ok) fallbackColours();
+};
+requestAnimationFrame(() => setTimeout(boot, 0));

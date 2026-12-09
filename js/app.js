@@ -425,9 +425,9 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce) {
 }
 
 /* ---------------- section-to-section flow ----------------
-   Drives --in / --out on every section from its scroll position:
-   content slides in from the right as a section arrives and drifts
-   to the left (fading slightly) as it leaves. CSS does the rest. */
+   From each section's scroll position (in / out), content slides in from
+   the right as a section arrives and drifts to the left (fading slightly)
+   as it leaves. */
 if (!reduce) {
   const flowEls = [$('.hero'), ...$$('.sec')].filter(Boolean);
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -438,8 +438,11 @@ if (!reduce) {
     const vh = innerHeight;
     const maxScroll = document.documentElement.scrollHeight - vh;
     const left = Math.max(0, maxScroll - scrollY); // how far the page can still scroll
-    for (const el of flowEls) {
-      const r = el.getBoundingClientRect();
+    // read every position first, then write: mixing reads and writes forces
+    // the browser to recalculate the layout once per section, every frame
+    const rects = flowEls.map((el) => el.getBoundingClientRect());
+    flowEls.forEach((el, i) => {
+      const r = rects[i];
       let vin = 1;
       if (!el.classList.contains('hero')) {
         // fully "in" once the top reaches 35% of the viewport, or the highest it can ever get
@@ -447,10 +450,19 @@ if (!reduce) {
         vin = endTop >= vh - 1 ? 1 : clamp01((vh - r.top) / (vh - endTop));
       }
       const vout = clamp01((vh * 0.45 - r.bottom) / (vh * 0.45));
-      el.style.setProperty('--in', easeOut(vin).toFixed(3));
-      el.style.setProperty('--out', vout.toFixed(3));
-    }
+      const vi = +easeOut(vin).toFixed(3), vo = +vout.toFixed(3);
+      const key = vi + '|' + vo;
+      if (el.__flow === key) return; // nothing moved: skip the style work
+      el.__flow = key;
+      // Same formula as the css rule for --in / --out, written straight onto the
+      // moving children. Setting custom properties on the section made the browser
+      // restyle every element inside it on every scrolled frame.
+      const opacity = String(+(vi - vo * 0.75).toFixed(4));
+      const transform = `translate3d(${+((1 - vi) * 90 - vo * 70).toFixed(3)}px, 0, 0) scale(${+(1 - vo * 0.04).toFixed(4)})`;
+      for (const t of flowKids[i]) { t.style.opacity = opacity; t.style.transform = transform; }
+    });
   };
+  const flowKids = flowEls.map((el) => (el.classList.contains('hero') ? [$('.hero-copy', el)].filter(Boolean) : [...el.children]));
   const queue = () => { if (!flowRaf) flowRaf = requestAnimationFrame(flow); };
   document.documentElement.classList.add('flow');
   addEventListener('scroll', queue, { passive: true });
