@@ -22,15 +22,15 @@ const easeOutBack = (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.p
 // bg: page gradient (top, middle, bottom). c1/c2: orb colours. place: x, y, radius
 // as fractions of the viewport (radius relative to its height).
 const STATES = [
-  { id: 'top',         shape: 'core',    bg: ['#fcf3dc', '#f9dcbc', '#f5bd98'], c1: '#ef5a4c', c2: '#f8a982', spark: '#fff6ea', glow: '#ff9878', body: 1.0,  trace: 0.95 },
-  { id: 'projects',    shape: 'lattice', bg: ['#fbecd5', '#f8d0b8', '#f4b6a8'], c1: '#e64c4f', c2: '#f59bb0', spark: '#fff2f2', glow: '#ff8f8f', body: 0.56, trace: 0.7,  place: [0.84, 0.36, 0.27] },
-  { id: 'experience',  shape: 'rings',   bg: ['#fbe4d1', '#f6c6c2', '#ebb8d6'], c1: '#dc4f7e', c2: '#f6a37f', spark: '#fff4f6', glow: '#f79ab4', body: 0.5,  trace: 0.7,  place: [0.88, 0.58, 0.3] },
-  { id: 'skills',      shape: 'neural',  bg: ['#e9e0fa', '#d3cbf6', '#bfcbf3'], c1: '#5a3fdc', c2: '#8fa6f0', spark: '#f4f1ff', glow: '#8c7cf2', body: 0.4,  trace: 0.8,  place: [0.83, 0.66, 0.27] },
-  { id: 'education',   shape: 'strata',  bg: ['#dfe7fa', '#cbd8f6', '#dacef6'], c1: '#4364df', c2: '#a7c4f4', spark: '#f2f7ff', glow: '#8fb0f4', body: 0.66, trace: 0.7,  place: [0.86, 0.4, 0.28] },
-  { id: 'development', shape: 'wave',    bg: ['#f7e5d7', '#f3cfcc', '#e4caf0'], c1: '#ec6552', c2: '#c4a0f2', spark: '#fff5f0', glow: '#f3a0a0', body: 0.8,  trace: 0.6,  place: [0.9, 0.6, 0.32] },
-  { id: 'leadership',  shape: 'helix',   bg: ['#e6ddfa', '#e4cbee', '#f3c7c8'], c1: '#6a4be0', c2: '#f07a8a', spark: '#fbf3ff', glow: '#b08cf0', body: 0.52, trace: 0.8,  place: [0.85, 0.38, 0.28] },
-  { id: 'offscreen',   shape: 'globe',   bg: ['#dde9fb', '#d0d9f7', '#e2d4f6'], c1: '#3d63da', c2: '#8db8f2', spark: '#f4f9ff', glow: '#8fb6f6', body: 0.96, trace: 0.35, place: [0.76, 0.84, 0.38] },
-  { id: 'contact',     shape: 'signal',  bg: ['#fbe8d0', '#f6c3a8', '#efa29c'], c1: '#e5483a', c2: '#7b5ce6', spark: '#fff3ea', glow: '#ff8c76', body: 0.74, trace: 0.9,  place: [0.84, 0.48, 0.28] },
+  { id: 'top',         shape: 'core',    bg: ['#f8f7f3', '#eceff3', '#dde3ec'], c1: '#ef5a4c', c2: '#f8a982', spark: '#fff6ea', glow: '#ff9878', body: 1.0,  trace: 0.95 },
+  { id: 'projects',    shape: 'lattice', bg: ['#f7f6f3', '#eeedf0', '#e2e3eb'], c1: '#e64c4f', c2: '#f59bb0', spark: '#fff2f2', glow: '#ff8f8f', body: 0.56, trace: 0.7,  place: [0.84, 0.36, 0.27] },
+  { id: 'experience',  shape: 'rings',   bg: ['#f7f6f4', '#efedef', '#e5e2e9'], c1: '#dc4f7e', c2: '#f6a37f', spark: '#fff4f6', glow: '#f79ab4', body: 0.5,  trace: 0.7,  place: [0.88, 0.58, 0.3] },
+  { id: 'skills',      shape: 'neural',  bg: ['#f4f4f8', '#e9e9f2', '#dfe0ee'], c1: '#5a3fdc', c2: '#8fa6f0', spark: '#f4f1ff', glow: '#8c7cf2', body: 0.4,  trace: 0.8,  place: [0.83, 0.66, 0.27] },
+  { id: 'education',   shape: 'strata',  bg: ['#f3f5f8', '#e7ecf2', '#dce3ed'], c1: '#4364df', c2: '#a7c4f4', spark: '#f2f7ff', glow: '#8fb0f4', body: 0.66, trace: 0.7,  place: [0.86, 0.4, 0.28] },
+  { id: 'development', shape: 'wave',    bg: ['#f6f6f4', '#edeef0', '#e2e5ec'], c1: '#ec6552', c2: '#c4a0f2', spark: '#fff5f0', glow: '#f3a0a0', body: 0.8,  trace: 0.6,  place: [0.9, 0.6, 0.32] },
+  { id: 'leadership',  shape: 'helix',   bg: ['#f5f4f8', '#ebe9f1', '#e1dfec'], c1: '#6a4be0', c2: '#f07a8a', spark: '#fbf3ff', glow: '#b08cf0', body: 0.52, trace: 0.8,  place: [0.85, 0.38, 0.28] },
+  { id: 'offscreen',   shape: 'globe',   bg: ['#f3f5f8', '#e8ecf2', '#dee4ee'], c1: '#3d63da', c2: '#8db8f2', spark: '#f4f9ff', glow: '#8fb6f6', body: 0.96, trace: 0.35, place: [0.76, 0.84, 0.38] },
+  { id: 'contact',     shape: 'signal',  bg: ['#f8f7f3', '#eceef3', '#dfe3ec'], c1: '#e5483a', c2: '#7b5ce6', spark: '#fff3ea', glow: '#ff8c76', body: 0.74, trace: 0.9,  place: [0.84, 0.48, 0.28] },
 ];
 
 // ---------------------------------------------------------------------------

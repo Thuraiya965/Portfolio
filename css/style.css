@@ -1,14 +1,14 @@
 /* =========================================================================
    Thuraiya Al Marhoobi · portfolio
-   Light, warm paper background with six section colours.
+   Light ivory-to-slate background with six section accent colours.
    ========================================================================= */
 
 :root {
-  --bg: #fbf3e6;
-  --bg-2: #f4e8d8;
+  --bg: #f6f5f2;
+  --bg-2: #ecebe7;
   --surface: rgba(255, 255, 255, .8);
   --solid: #ffffff;
-  --halo: #f8e2c8;
+  --halo: #f2f3f6;
   --line: rgba(22, 24, 43, 0.1);
   --line-2: rgba(22, 24, 43, 0.18);
   --ink: #16182b;
@@ -47,7 +47,7 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 html.reduce-motion { scroll-behavior: auto; }
 body {
   margin: 0;
-  background: #f9e3c9;
+  background: #eceff3;
   color: var(--ink);
   font: 400 17px/1.6 var(--f-body);
   overflow-x: hidden;
@@ -82,7 +82,7 @@ em { font-style: italic; }
   transition: background .4s var(--soft), border-color .4s;
   border-bottom: 1px solid transparent;
 }
-.nav.scrolled { background: rgba(255, 247, 238, .62); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-color: var(--line); }
+.nav.scrolled { background: rgba(248, 248, 246, .7); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-color: var(--line); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
 .brand-en { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
@@ -727,7 +727,7 @@ a.contact-card:hover { transform: translateY(-4px); border-color: var(--pink); }
 /* ---------- page backdrop + technology ball (js/orb.js) ----------
    fixed behind everything; its gradient follows the section you are in */
 .backdrop {
-  --g1: #fcf3dc; --g2: #f9dcbc; --g3: #f5bd98;
+  --g1: #f8f7f3; --g2: #eceff3; --g3: #dde3ec;
   position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
   background: linear-gradient(180deg, var(--g1) 0%, var(--g2) 55%, var(--g3) 100%);
 }
