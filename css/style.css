@@ -86,7 +86,7 @@ em { font-style: italic; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
 .brand-en { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
-.nav-links { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.nav-links { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav-links::-webkit-scrollbar { display: none; }
 .nav-links a {
   display: flex; align-items: center; gap: 7px; padding: 8px 11px; border-radius: 999px;
@@ -312,7 +312,7 @@ html.flow .sec > *, html.flow .hero-copy {
 
 /* ---------- roadmap route (drawn by js/route.js) ----------
    sits above the section backgrounds and below the section content */
-main { position: relative; }
+main { position: relative; overflow-x: clip; } /* sections slide in from the side; never let that widen the page on phones */
 .sec > * { position: relative; z-index: 2; }
 .route { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible; }
 /* text that sits on the section background gets a halo in the background
@@ -737,3 +737,47 @@ a.contact-card:hover { transform: translateY(-4px); border-color: var(--pink); }
 }
 #orb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.4s var(--soft); }
 html.orb-on #orb-canvas { opacity: 1; }
+
+/* ---------- Bristol ⇄ Muscat on the Events globe (js/orb.js) ----------
+   city labels that follow the pins, and the card each one opens */
+.geo-ui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.geo-ui[hidden] { display: none; }
+.geo-pin {
+  position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; will-change: transform;
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  font: 500 11.5px/1 var(--f-mono); color: var(--ink-2);
+  background: rgba(255, 255, 255, .92); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 10px 6px 8px; box-shadow: var(--shadow-sm);
+  transition: background .25s, color .25s, border-color .25s, box-shadow .25s;
+}
+.geo-pin i { width: 8px; height: 8px; border-radius: 50%; background: var(--cc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cc) 25%, transparent); }
+.geo-pin:hover, .geo-pin.on { background: var(--cc); color: #fff; border-color: var(--cc); box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--cc) 70%, transparent); }
+.geo-pin:hover i, .geo-pin.on i { background: #fff; }
+.geo-pin:focus-visible { outline: 2px solid var(--cc); outline-offset: 3px; }
+
+.geo-card {
+  position: absolute; left: 0; top: 0; width: min(372px, calc(100vw - 32px)); pointer-events: auto;
+  background: rgba(255, 255, 255, .94); border: 1px solid var(--line); border-top: 3px solid var(--cc);
+  border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 18px 20px 16px;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  opacity: 0; visibility: hidden; transition: opacity .25s var(--soft), visibility 0s .25s;
+}
+.geo-card.on { opacity: 1; visibility: visible; transition: opacity .3s var(--soft); animation: geo-in .45s var(--soft); }
+@keyframes geo-in { from { translate: 0 8px; } }
+.geo-x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink-2); font: 400 17px/1 var(--f-body); cursor: pointer; }
+.geo-x:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+.geo-k { font-size: 11.5px; color: var(--cc); letter-spacing: .03em; margin: 0 34px 6px 0; }
+.geo-card h3 { font: 400 24px/1.15 var(--f-display); font-variation-settings: 'SOFT' 50; margin: 0 0 12px; color: var(--ink); }
+.geo-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.geo-card li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
+.geo-card li span { font-size: 11.5px; line-height: 1.7; color: var(--ink-3); }
+.geo-card li b { color: var(--ink); font-weight: 600; }
+.geo-ping { margin: 14px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--ink); color: #dfe2f2; font-size: 11.5px; line-height: 1.5; }
+.geo-ping span { color: #8b7cf6; }
+.geo-ping em { font-style: normal; color: #fff; margin-left: 6px; }
+
+@media (max-width: 759px) {
+  .geo-pin { font-size: 10.5px; padding: 5px 8px 5px 7px; }
+  .geo-card { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; transform: none !important; max-height: 62vh; overflow: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .geo-card.on { animation: none; } }

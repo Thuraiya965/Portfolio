@@ -334,6 +334,33 @@ export const EXPERIENCE = [
 ];
 
 // Skill groups. `also` lists extra tool strings that count as evidence.
+// The two cities pinned on the globe in the Events section of the technology ball.
+// lat/lon place the pins; `items` fill the card that opens from each pin.
+export const PLACES = [
+  {
+    id: 'bristol', label: './bristol', name: 'Bristol, United Kingdom', lat: 51.4545, lon: -2.5879,
+    coords: '51.45° N · 2.59° W', tz: 'Europe/London', color: '#e5483a', host: 'bristol.uk',
+    items: [
+      ['2023–24', 'International Year One in Computing', 'UWE Bristol International College'],
+      ['2024–26', 'BSc (Hons) Computer Science', 'UWE Bristol · First-Class Honours'],
+      ['2025–26', 'Digital Transformation Intern', 'Rank Engineering'],
+      ['2026', 'AI & Marketing Automation Intern', 'Perceptual Robotics'],
+      ['—', 'President', 'Omani Students Association in Bristol'],
+    ],
+  },
+  {
+    id: 'muscat', label: './muscat', name: 'Muscat, Oman', lat: 23.588, lon: 58.3829,
+    coords: '23.59° N · 58.38° E', tz: 'Asia/Muscat', color: '#d0701c', host: 'muscat.om',
+    items: [
+      ['2024', 'Full Stack Web Developer Intern', 'DataBoat'],
+      ['2024', 'IT Solutions Developer Intern', 'Digital Waves IT Solutions'],
+      ['2024 →', 'Ambassador', 'Oman Information Technology Society'],
+      ['2025', 'System Developer Intern', 'OXY Oil & Gas'],
+      ['2026 →', 'AI Developer', 'Smart Network Trading'],
+    ],
+  },
+];
+
 export const SKILLS = [
   { fn: 'ai_ml', sig: 'AI & machine learning', items: [
     { n: 'LLMs' }, { n: 'RAG' }, { n: 'AI agents' }, { n: 'CNN' }, { n: 'YOLO' },

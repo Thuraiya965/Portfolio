@@ -1,10 +1,14 @@
 // The technology ball. One particle orb sits behind the whole page and takes
 // a different technical form in each section (circuit core, geodesic lattice,
 // data rings, neural net, strata, wave sphere, helix, dotted globe, signal).
+// In the Events section the globe is a real dotted world map with Bristol and
+// Muscat pinned and joined by an arc that data packets travel along.
 // Moving between sections, the particles spin out into a vortex and rebuild
 // into the next form from the top down, while the orb glides across the screen
 // and the page colours shift with it.
 import * as THREE from 'three';
+import { LAND } from './land.js';
+import { PLACES } from './data.js';
 
 const canvas = document.getElementById('orb-canvas');
 const backdrop = document.getElementById('backdrop');
@@ -29,7 +33,7 @@ const STATES = [
   { id: 'education',   shape: 'strata',  bg: ['#f3f5f8', '#e7ecf2', '#dce3ed'], c1: '#4364df', c2: '#a7c4f4', spark: '#f2f7ff', glow: '#8fb0f4', body: 0.66, trace: 0.7,  place: [0.86, 0.4, 0.28] },
   { id: 'development', shape: 'wave',    bg: ['#f6f6f4', '#edeef0', '#e2e5ec'], c1: '#ec6552', c2: '#c4a0f2', spark: '#fff5f0', glow: '#f3a0a0', body: 0.8,  trace: 0.6,  place: [0.9, 0.6, 0.32] },
   { id: 'leadership',  shape: 'helix',   bg: ['#f5f4f8', '#ebe9f1', '#e1dfec'], c1: '#6a4be0', c2: '#f07a8a', spark: '#fbf3ff', glow: '#b08cf0', body: 0.52, trace: 0.8,  place: [0.85, 0.38, 0.28] },
-  { id: 'offscreen',   shape: 'globe',   bg: ['#f3f5f8', '#e8ecf2', '#dee4ee'], c1: '#3d63da', c2: '#8db8f2', spark: '#f4f9ff', glow: '#8fb6f6', body: 0.96, trace: 0.35, place: [0.76, 0.84, 0.38] },
+  { id: 'offscreen',   shape: 'globe',   bg: ['#f3f5f8', '#e8ecf2', '#dee4ee'], c1: '#3d63da', c2: '#8db8f2', spark: '#f4f9ff', glow: '#8fb6f6', body: 0.96, trace: 0.35, place: [0.78, 0.35, 0.26] },
   { id: 'contact',     shape: 'signal',  bg: ['#f8f7f3', '#eceef3', '#dfe3ec'], c1: '#e5483a', c2: '#7b5ce6', spark: '#fff3ea', glow: '#ff8c76', body: 0.74, trace: 0.9,  place: [0.84, 0.48, 0.28] },
 ];
 
@@ -51,17 +55,10 @@ const randDir = (o = new THREE.Vector3()) => {
 const fromPolar = (th, ph, r, o = new THREE.Vector3()) =>
   o.set(r * Math.sin(th) * Math.cos(ph), r * Math.cos(th), r * Math.sin(th) * Math.sin(ph));
 
-// small 3d value noise for the globe's continents
-const vhash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-function noise3(x, y, z) {
-  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-  const xf = smooth(x - xi), yf = smooth(y - yi), zf = smooth(z - zi);
-  const c = (a, b, d) => vhash(xi + a, yi + b, zi + d);
-  const x00 = lerp(c(0, 0, 0), c(1, 0, 0), xf), x10 = lerp(c(0, 1, 0), c(1, 1, 0), xf);
-  const x01 = lerp(c(0, 0, 1), c(1, 0, 1), xf), x11 = lerp(c(0, 1, 1), c(1, 1, 1), xf);
-  return lerp(lerp(x00, x10, yf), lerp(x01, x11, yf), zf);
-}
-const fbm = (v) => noise3(v.x * 1.7 + 3, v.y * 1.7 + 1, v.z * 1.7) * 0.65 + noise3(v.x * 3.6, v.y * 3.6 + 5, v.z * 3.6) * 0.35;
+// latitude/longitude (degrees) to a point on a sphere; longitude 0 faces the camera
+const D2R = Math.PI / 180;
+const toVec = (lat, lon, r = 1, o = new THREE.Vector3()) =>
+  o.set(Math.cos(lat * D2R) * Math.sin(lon * D2R) * r, Math.sin(lat * D2R) * r, Math.cos(lat * D2R) * Math.cos(lon * D2R) * r);
 
 function buildShapes(N) {
   const out = {};
@@ -187,21 +184,17 @@ function buildShapes(N) {
     });
   }
 
-  // dotted globe: a lat/long dot grid kept only on "land", plus flight arcs
+  // dotted globe: the real coastlines as an even dot grid (see land.js);
+  // when there are more particles than dots, the spares sit a hair beside a dot
   {
-    const cities = [];
-    while (cities.length < 12) { const d = randDir(); if (fbm(d) > 0.52) cities.push(d); }
-    out.globe = make((p) => {
-      if (rand() < 0.2) {
-        const a = cities[Math.floor(rand() * cities.length)], b = cities[Math.floor(rand() * cities.length)], t = rand();
-        p.copy(a).lerp(b, t).normalize().multiplyScalar(1.02 + 0.3 * Math.sin(Math.PI * t)); return;
-      }
-      for (let k = 0; k < 40; k++) {
-        const row = Math.floor(rand() * 64), th = ((row + 0.5) / 64) * Math.PI;
-        const cols = Math.max(6, Math.round(128 * Math.sin(th))), ph = (Math.floor(rand() * cols) / cols) * Math.PI * 2;
-        fromPolar(th, ph, 1.014, p);
-        if (fbm(p) > 0.5) return;
-      }
+    const dots = [];
+    for (const [lat, lons] of LAND) for (const lon of lons) dots.push(lat, lon);
+    const nd = dots.length / 2;
+    let last = -1;
+    out.globe = make((p, i) => {
+      const k = Math.floor((i * nd) / N), j = k === last ? 0.32 : 0;
+      last = k;
+      toVec(dots[k * 2] + gauss() * j, dots[k * 2 + 1] + gauss() * j, 1.014, p);
     });
   }
 
@@ -241,6 +234,231 @@ const setHalo = (v) => {
 
 // page colours follow the scroll even without WebGL
 let paintBackdrop = () => {};
+
+// ---------------------------------------------------------------------------
+// Bristol ⇄ Muscat, on the Events globe: a pin on each city, the great-circle
+// route between them with data packets travelling both ways, and ./bristol and
+// ./muscat labels that turn the globe to the city and open a card about it.
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clockIn = (tz) => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date()); } catch { return ''; } };
+
+function makeGeo(spin) {
+  const group = new THREE.Group();
+  group.visible = false;
+  spin.add(group);
+  const fades = []; // [material, full opacity]
+  const fade = (m, o) => { m.transparent = true; m.depthWrite = false; m.opacity = 0; fades.push([m, o]); return m; };
+
+  // pins: a stem, a head, and a ring pulsing on the ground
+  const pins = PLACES.map((c, k) => {
+    const color = col(c.color), base = toVec(c.lat, c.lon, 1.016), top = toVec(c.lat, c.lon, 1.2);
+    const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([base, top]), fade(new THREE.LineBasicMaterial({ color }), 0.9));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), fade(new THREE.MeshBasicMaterial({ color }), 1));
+    head.position.copy(top);
+    const ringMat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false, opacity: 0 });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.04, 48), ringMat);
+    ring.position.copy(base); ring.lookAt(base.clone().multiplyScalar(2));
+    group.add(stem, head, ring);
+    return { c, head, ring, ringMat, top, hover: 0, phase: k * 0.5, el: null, w: 0, shown: -1, vis: true };
+  });
+
+  // the route: a great-circle arc lifted off the surface
+  const [P1, P2] = PLACES;
+  const A = toVec(P1.lat, P1.lon), B = toVec(P2.lat, P2.lon), omega = A.angleTo(B), so = Math.sin(omega);
+  const arcAt = (t, o = new THREE.Vector3()) =>
+    o.copy(A).multiplyScalar(Math.sin((1 - t) * omega) / so).addScaledVector(B, Math.sin(t * omega) / so)
+      .multiplyScalar(1.016 + 0.36 * Math.sin(Math.PI * t));
+  const cA = col(P1.color), cB = col(P2.color), white = new THREE.Color(1, 1, 1);
+  const dotMat = new THREE.ShaderMaterial({
+    uniforms: { uPix: { value: 800 }, uScale: { value: 1 }, uAlpha: { value: 0 } },
+    vertexShader: `attribute float aSize; attribute float aAlpha; attribute vec3 color; uniform float uPix; uniform float uScale;
+      varying vec3 vC; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, aSize * uScale * uPix / -mv.z);
+        vC = color; vA = aAlpha; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uAlpha; varying vec3 vC; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d); if (a < 0.01) discard; gl_FragColor = vec4(vC, a * vA * uAlpha); }`,
+    transparent: true, depthWrite: false,
+  });
+  const mkPts = (n) => {
+    const g = new THREE.BufferGeometry();
+    const arr = { position: new Float32Array(n * 3), color: new Float32Array(n * 3), aSize: new Float32Array(n), aAlpha: new Float32Array(n) };
+    for (const [k, v] of Object.entries(arr)) g.setAttribute(k, new THREE.BufferAttribute(v, v.length === n ? 1 : 3));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2);
+    return [g, arr];
+  };
+  const ARC = 140;
+  const [arcGeo, arc] = mkPts(ARC);
+  for (let i = 0; i < ARC; i++) {
+    const t = i / (ARC - 1);
+    arcAt(t).toArray(arc.position, i * 3);
+    cA.clone().lerp(cB, t).toArray(arc.color, i * 3);
+    arc.aSize[i] = 0.026; arc.aAlpha[i] = 0.85;
+  }
+  // packets: two heading to Muscat, one coming back, each with a fading trail
+  const PK = [{ t: 0, dir: 1, v: 0.21 }, { t: 0.5, dir: 1, v: 0.21 }, { t: 0.25, dir: -1, v: 0.16 }], TRAIL = 9;
+  const [pkGeo, pk] = mkPts(PK.length * TRAIL);
+  for (const n of ['position', 'color', 'aSize', 'aAlpha']) pkGeo.attributes[n].setUsage(THREE.DynamicDrawUsage);
+  group.add(new THREE.Points(arcGeo, dotMat), new THREE.Points(pkGeo, dotMat));
+  const tv = new THREE.Vector3(), tc = new THREE.Color();
+  const movePackets = (dt) => {
+    PK.forEach((k, j) => {
+      k.t = (k.t + dt * k.v) % 1;
+      for (let m = 0; m < TRAIL; m++) {
+        const i = j * TRAIL + m, tt = clamp01(k.t - m * 0.012), t = k.dir > 0 ? tt : 1 - tt;
+        arcAt(t, tv).toArray(pk.position, i * 3);
+        tc.copy(cA).lerp(cB, t).lerp(white, m === 0 ? 0.55 : 0).toArray(pk.color, i * 3);
+        pk.aSize[i] = m === 0 ? 0.085 : 0.055 * (1 - m / TRAIL);
+        pk.aAlpha[i] = (m === 0 ? 1 : 0.7 * (1 - m / TRAIL)) * Math.min(1, Math.sin(Math.PI * tt) * 4);
+      }
+    });
+    for (const n of ['position', 'color', 'aSize', 'aAlpha']) pkGeo.attributes[n].needsUpdate = true;
+  };
+
+  // where the globe looks: swaying over the route, or straight at a chosen city
+  const mid = arcAt(0.5).normalize();
+  const MID = [Math.asin(mid.y), Math.atan2(mid.x, mid.z)];
+  let focus = null, locked = false, aimX = MID[0] * 0.85, aimY = -MID[1];
+  const aim = (dt, t) => {
+    const c = focus && PLACES.find((p) => p.id === focus);
+    const tx = c ? c.lat * D2R * 0.9 : MID[0] * 0.85;
+    const ty = c ? -c.lon * D2R : -MID[1] + (reduce ? 0 : Math.sin(t * 0.22) * 0.18);
+    const k = reduce ? 1 : Math.min(1, dt * (c ? 2.6 : 1.4));
+    aimX += (tx - aimX) * k; aimY += (ty - aimY) * k;
+    return [aimX, aimY];
+  };
+
+  // ---------- labels and the city card ----------
+  const km = Math.round(omega * 6371);
+  const rtt = Math.round(((2 * km) / 200000) * 1000); // light covers ~200,000 km/s in fibre
+  const ui = document.createElement('div');
+  ui.className = 'geo-ui';
+  ui.hidden = true;
+  const card = document.createElement('div');
+  card.className = 'geo-card';
+  card.id = 'geo-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', 'City');
+  pins.forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'geo-pin mono';
+    b.style.setProperty('--cc', p.c.color);
+    b.setAttribute('aria-controls', 'geo-card');
+    b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = `<i></i>${esc(p.c.label)}`;
+    b.dataset.city = p.c.id;
+    p.el = b;
+    ui.append(b);
+  });
+  ui.append(card);
+  document.body.append(ui);
+
+  let closeTimer = 0, clockTimer = 0, cardW = 0, cardH = 0;
+  const fill = (c) => {
+    const other = PLACES.find((p) => p !== c);
+    card.style.setProperty('--cc', c.color);
+    card.setAttribute('aria-label', c.name);
+    card.innerHTML =
+      `<button class="geo-x" type="button" aria-label="Close">×</button>` +
+      `<p class="geo-k mono">${esc(c.coords)} · <span class="geo-clock">${clockIn(c.tz)}</span> local</p>` +
+      `<h3>${esc(c.name)}</h3>` +
+      `<ul>${c.items.map(([w, r, o]) => `<li><span class="mono">${esc(w)}</span><div><b>${esc(r)}</b> · ${esc(o)}</div></li>`).join('')}</ul>` +
+      `<p class="geo-ping mono"><span>$</span> ping ${esc(other.host)} <em>${km.toLocaleString('en-GB')} km · ≈ ${rtt} ms</em></p>`;
+  };
+  const open = (id, lock) => {
+    clearTimeout(closeTimer);
+    const c = PLACES.find((p) => p.id === id);
+    if (focus !== id) { fill(c); card.classList.remove('on'); void card.offsetWidth; }
+    focus = id;
+    locked = locked || lock;
+    card.classList.add('on');
+    cardW = card.offsetWidth; cardH = card.offsetHeight;
+    pins.forEach((p) => { p.el.classList.toggle('on', p.c.id === id); p.el.setAttribute('aria-expanded', String(p.c.id === id)); });
+    clearInterval(clockTimer);
+    clockTimer = setInterval(() => { const el = card.querySelector('.geo-clock'); if (el) el.textContent = clockIn(c.tz); }, 20000);
+  };
+  const close = () => {
+    clearTimeout(closeTimer); clearInterval(clockTimer);
+    focus = null; locked = false;
+    card.classList.remove('on');
+    pins.forEach((p) => { p.el.classList.remove('on'); p.el.setAttribute('aria-expanded', 'false'); });
+  };
+  const later = () => { clearTimeout(closeTimer); if (!locked) closeTimer = setTimeout(close, 650); };
+  ui.addEventListener('pointerover', (e) => {
+    const b = e.target.closest('.geo-pin');
+    if (b && e.pointerType === 'mouse') open(b.dataset.city, false);
+    else if (e.target.closest('.geo-card')) clearTimeout(closeTimer);
+  });
+  ui.addEventListener('pointerout', (e) => { if (!ui.contains(e.relatedTarget)) later(); });
+  ui.addEventListener('focusin', (e) => { const b = e.target.closest('.geo-pin'); if (b) open(b.dataset.city, false); });
+  ui.addEventListener('focusout', (e) => { if (!ui.contains(e.relatedTarget)) later(); });
+  ui.addEventListener('click', (e) => {
+    if (e.target.closest('.geo-x')) { const b = pins.find((p) => p.c.id === focus); close(); b?.el.focus({ preventScroll: true }); return; }
+    const b = e.target.closest('.geo-pin');
+    if (!b) return;
+    if (locked && focus === b.dataset.city) close(); else { locked = false; open(b.dataset.city, true); }
+  });
+  document.addEventListener('pointerdown', (e) => { if (locked && !ui.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !focus) return;
+    const b = pins.find((p) => p.c.id === focus);
+    close();
+    if (ui.contains(document.activeElement)) b?.el.focus({ preventScroll: true });
+  });
+
+  // ---------- per frame ----------
+  const v = new THREE.Vector3(), centre = new THREE.Vector3();
+  let wasOn = false, uiOn = false;
+  const showUi = (v) => { if (v !== uiOn) { uiOn = v; ui.hidden = !v; } };
+  const update = (dt, t, gw, camera, vw, vh, sx, sy, sr, scale) => {
+    const on = gw > 0.003;
+    group.visible = on;
+    if (!on) {
+      if (wasOn) { wasOn = false; showUi(false); if (focus) close(); }
+      return;
+    }
+    wasOn = true;
+    for (const [m, o] of fades) m.opacity = o * gw;
+    dotMat.uniforms.uAlpha.value = gw;
+    dotMat.uniforms.uScale.value = scale * (vw < 760 ? 1.15 : 1);
+    if (!reduce) movePackets(dt);
+    for (const p of pins) {
+      p.hover += ((focus === p.c.id ? 1 : 0) - p.hover) * Math.min(1, dt * 8);
+      p.head.scale.setScalar(1 + p.hover * 0.7);
+      const ph = reduce ? 0.35 : (t * 0.7 + p.phase) % 1;
+      p.ring.scale.setScalar(1 + ph * 3.2);
+      p.ringMat.opacity = (1 - ph) * 0.8 * gw;
+    }
+
+    // labels follow the pin heads; they show once the globe has formed
+    const lw = smooth(clamp01((gw - 0.6) / 0.35));
+    showUi(lw > 0);
+    if (lw <= 0) { if (focus) close(); return; }
+    group.updateWorldMatrix(true, false);
+    centre.setFromMatrixPosition(group.matrixWorld);
+    for (const p of pins) {
+      v.copy(p.top).applyMatrix4(group.matrixWorld);
+      const facing = v.clone().sub(centre).normalize().z;
+      v.project(camera);
+      if (!p.w) p.w = p.el.offsetWidth;
+      const half = p.w / 2 + 8; // keep the label on screen
+      const x = Math.min(vw - half, Math.max(half, (v.x * 0.5 + 0.5) * vw)), y = (-v.y * 0.5 + 0.5) * vh;
+      const o = lw * clamp01((facing + 0.1) * 4);
+      p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${Math.max(96, y - 12).toFixed(1)}px, 0) translate(-50%, -100%)`; // clear of the nav
+      const q = Math.round(o * 50), vis = q > 2;
+      if (q !== p.shown) { p.shown = q; p.el.style.opacity = (q / 50).toFixed(2); }
+      if (vis !== p.vis) { p.vis = vis; p.el.style.visibility = vis ? '' : 'hidden'; }
+    }
+    // the card sits beside the globe on wide screens (a bottom sheet on phones)
+    if (focus && vw >= 760) {
+      const left = Math.max(16, sx - sr * 0.5 - cardW);
+      const top = Math.min(vh - cardH - 16, Math.max(80, sy - cardH * 0.5));
+      card.style.transform = `translate3d(${left.toFixed(0)}px, ${top.toFixed(0)}px, 0)`;
+    } else if (focus) card.style.transform = '';
+  };
+
+  return { aim, update, setPix: (v) => { dotMat.uniforms.uPix.value = v; }, isOpen: () => !!focus };
+}
 
 function init() {
   const sections = STATES.map((s) => document.getElementById(s.id));
@@ -398,6 +616,8 @@ function init() {
   const points = new THREE.Points(geo, ptsMat);
   spin.add(points);
 
+  const geoFx = makeGeo(spin);
+
   // ---------- layout ----------
   const heroEl = sections[0];
   let visH = 1, pxPerUnit = 1;
@@ -408,6 +628,7 @@ function init() {
     visH = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * camera.position.z;
     pxPerUnit = vh / visH;
     ptsMat.uniforms.uPix.value = (vh * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+    geoFx.setPix(ptsMat.uniforms.uPix.value);
     dirty = true;
   };
   // where the orb sits for a state, in viewport pixels
@@ -436,7 +657,7 @@ function init() {
   let px = 0, py = 0, tx = 0, ty = 0;
   addEventListener('pointermove', (e) => { tx = (e.clientX / vw) * 2 - 1; ty = (e.clientY / vh) * 2 - 1; }, { passive: true });
 
-  let sDisp = stateAt(), lastScroll = scrollY, vel = 0, intro = reduce ? 1 : 0, t = 0, yaw = 0;
+  let sDisp = stateAt(), lastScroll = scrollY, vel = 0, intro = reduce ? 1 : 0, t = 0, yaw = 0, wrapY = null;
   const clock = new THREE.Clock();
   let running = false;
 
@@ -453,11 +674,14 @@ function init() {
     const b = Math.min(STATES.length - 1, a + 1);
     const p = b === a ? 0 : sDisp - a;
     const pe = smooth(p);
+    const A = STATES[a], B = STATES[b];
+    // how much of the Events globe (with its pins and route) is showing
+    const gw = ((A.shape === 'globe' ? 1 - pe : 0) + (b !== a && B.shape === 'globe' ? pe : 0)) * smooth(intro);
 
     // scroll speed spins the orb a little faster
     const sv = (scrollPos - lastScroll) / Math.max(dt, 1e-3); lastScroll = scrollPos;
     vel += (Math.min(3000, Math.abs(sv)) - vel) * Math.min(1, dt * 3);
-    if (!reduce) yaw += dt * (0.13 + vel / 2400);
+    if (!reduce) yaw += dt * (0.13 + vel / 2400) * (1 - gw); // the globe holds still on its cities
 
     // particles
     if (intro < 1) {
@@ -468,7 +692,6 @@ function init() {
     dirty = false;
 
     // colours
-    const A = STATES[a], B = STATES[b];
     ptsMat.uniforms.uC1.value.copy(mixHex(A.c1, B.c1, pe));
     ptsMat.uniforms.uC2.value.copy(mixHex(A.c2, B.c2, pe));
     ptsMat.uniforms.uSpark.value.copy(mixHex(A.spark, B.spark, pe));
@@ -497,7 +720,18 @@ function init() {
 
     // rotation: steady spin, scroll kick, pointer tilt, half a turn per hand-over
     px += (tx - px) * Math.min(1, dt * 2.5); py += (ty - py) * Math.min(1, dt * 2.5);
-    spin.rotation.set(0.32 + py * 0.22, yaw + px * 0.35 + (reduce ? 0 : pe * Math.PI * (a % 2 ? -1 : 1)), -0.1 + px * 0.05);
+    const rx = 0.32 + py * 0.22, ry = yaw + px * 0.35 + (reduce ? 0 : pe * Math.PI * (a % 2 ? -1 : 1)), rz = -0.1 + px * 0.05;
+    if (gw > 0) {
+      // the globe turns to face the route (or the chosen city); the target is
+      // taken a whole number of turns near the normal spin so it never whips round
+      const [gx, gy] = geoFx.aim(dt, t);
+      if (gw > 0.995 || wrapY === null) wrapY = Math.round((ry - gy) / (Math.PI * 2)) * Math.PI * 2;
+      spin.rotation.set(lerp(rx, gx + py * 0.08, gw), lerp(ry, gy + wrapY + px * 0.12, gw), lerp(rz, 0, gw));
+    } else {
+      wrapY = null;
+      spin.rotation.set(rx, ry, rz);
+    }
+    geoFx.update(dt, t, gw, camera, vw, vh, sx, sy, sr, scale);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
