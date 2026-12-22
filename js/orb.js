@@ -2,7 +2,8 @@
 // a different technical form in each section (circuit core, geodesic lattice,
 // data rings, neural net, strata, wave sphere, helix, dotted globe, signal).
 // In the Events section the globe is a real dotted world map with Bristol and
-// Muscat pinned and joined by an arc that data packets travel along.
+// Muscat pinned and joined by an arc that data packets travel along; the same
+// pins and route sit on the circuit ball in the hero, from the first screen.
 // Moving between sections, the particles spin out into a vortex and rebuild
 // into the next form from the top down, while the orb glides across the screen
 // and the page colours shift with it.
@@ -24,16 +25,18 @@ const easeOutBack = (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.p
 // ---------------------------------------------------------------------------
 // one state per section, in page order
 // bg: page gradient (top, middle, bottom). c1/c2: orb colours. place: x, y, radius
-// as fractions of the viewport (radius relative to its height).
+// as fractions of the viewport (radius relative to its height). pins: the
+// Bristol and Muscat pins and route show in this state; the number is how far
+// they are lightened toward white so they read against the ball's colour.
 const STATES = [
-  { id: 'top',         shape: 'core',    bg: ['#f8f7f3', '#eceff3', '#dde3ec'], c1: '#ef5a4c', c2: '#f8a982', spark: '#fff6ea', glow: '#ff9878', body: 1.0,  trace: 0.95 },
+  { id: 'top',         shape: 'core',    bg: ['#f8f7f3', '#eceff3', '#dde3ec'], c1: '#ef5a4c', c2: '#f8a982', spark: '#fff6ea', glow: '#ff9878', body: 1.0,  trace: 0.95, pins: 0.78 },
   { id: 'projects',    shape: 'lattice', bg: ['#f7f6f3', '#eeedf0', '#e2e3eb'], c1: '#e64c4f', c2: '#f59bb0', spark: '#fff2f2', glow: '#ff8f8f', body: 0.56, trace: 0.7,  place: [0.84, 0.36, 0.27] },
   { id: 'experience',  shape: 'rings',   bg: ['#f7f6f4', '#efedef', '#e5e2e9'], c1: '#dc4f7e', c2: '#f6a37f', spark: '#fff4f6', glow: '#f79ab4', body: 0.5,  trace: 0.7,  place: [0.88, 0.58, 0.3] },
   { id: 'skills',      shape: 'neural',  bg: ['#f4f4f8', '#e9e9f2', '#dfe0ee'], c1: '#5a3fdc', c2: '#8fa6f0', spark: '#f4f1ff', glow: '#8c7cf2', body: 0.4,  trace: 0.8,  place: [0.83, 0.66, 0.27] },
   { id: 'education',   shape: 'strata',  bg: ['#f3f5f8', '#e7ecf2', '#dce3ed'], c1: '#4364df', c2: '#a7c4f4', spark: '#f2f7ff', glow: '#8fb0f4', body: 0.66, trace: 0.7,  place: [0.86, 0.4, 0.28] },
   { id: 'development', shape: 'wave',    bg: ['#f6f6f4', '#edeef0', '#e2e5ec'], c1: '#ec6552', c2: '#c4a0f2', spark: '#fff5f0', glow: '#f3a0a0', body: 0.8,  trace: 0.6,  place: [0.9, 0.6, 0.32] },
   { id: 'leadership',  shape: 'helix',   bg: ['#f5f4f8', '#ebe9f1', '#e1dfec'], c1: '#6a4be0', c2: '#f07a8a', spark: '#fbf3ff', glow: '#b08cf0', body: 0.52, trace: 0.8,  place: [0.85, 0.38, 0.28] },
-  { id: 'offscreen',   shape: 'globe',   bg: ['#f3f5f8', '#e8ecf2', '#dee4ee'], c1: '#3d63da', c2: '#8db8f2', spark: '#f4f9ff', glow: '#8fb6f6', body: 0.96, trace: 0.35, place: [0.78, 0.35, 0.26] },
+  { id: 'offscreen',   shape: 'globe',   bg: ['#f3f5f8', '#e8ecf2', '#dee4ee'], c1: '#3d63da', c2: '#8db8f2', spark: '#f4f9ff', glow: '#8fb6f6', body: 0.96, trace: 0.35, pins: 0, place: [0.78, 0.35, 0.26] },
   { id: 'contact',     shape: 'signal',  bg: ['#f8f7f3', '#eceef3', '#dfe3ec'], c1: '#e5483a', c2: '#7b5ce6', spark: '#fff3ea', glow: '#ff8c76', body: 0.74, trace: 0.9,  place: [0.84, 0.48, 0.28] },
 ];
 
@@ -248,6 +251,7 @@ function makeGeo(spin) {
   spin.add(group);
   const fades = []; // [material, full opacity]
   const fade = (m, o) => { m.transparent = true; m.depthWrite = false; m.opacity = 0; fades.push([m, o]); return m; };
+  const tints = []; // [material, own colour]: lightened on the coral hero ball
 
   // pins: a stem, a head, and a ring pulsing on the ground
   const pins = PLACES.map((c, k) => {
@@ -256,6 +260,7 @@ function makeGeo(spin) {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 14), fade(new THREE.MeshBasicMaterial({ color }), 1));
     head.position.copy(top);
     const ringMat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false, opacity: 0 });
+    for (const m of [stem.material, head.material, ringMat]) tints.push([m, color.clone()]);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.04, 48), ringMat);
     ring.position.copy(base); ring.lookAt(base.clone().multiplyScalar(2));
     group.add(stem, head, ring);
@@ -270,13 +275,13 @@ function makeGeo(spin) {
       .multiplyScalar(1.016 + 0.36 * Math.sin(Math.PI * t));
   const cA = col(P1.color), cB = col(P2.color), white = new THREE.Color(1, 1, 1);
   const dotMat = new THREE.ShaderMaterial({
-    uniforms: { uPix: { value: 800 }, uScale: { value: 1 }, uAlpha: { value: 0 } },
+    uniforms: { uPix: { value: 800 }, uScale: { value: 1 }, uAlpha: { value: 0 }, uTint: { value: 0 } },
     vertexShader: `attribute float aSize; attribute float aAlpha; attribute vec3 color; uniform float uPix; uniform float uScale;
       varying vec3 vC; varying float vA;
       void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, aSize * uScale * uPix / -mv.z);
         vC = color; vA = aAlpha; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uAlpha; varying vec3 vC; varying float vA;
-      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d); if (a < 0.01) discard; gl_FragColor = vec4(vC, a * vA * uAlpha); }`,
+    fragmentShader: `uniform float uAlpha; uniform float uTint; varying vec3 vC; varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d); if (a < 0.01) discard; gl_FragColor = vec4(mix(vC, vec3(1.0, 0.98, 0.95), uTint), a * vA * uAlpha); }`,
     transparent: true, depthWrite: false,
   });
   const mkPts = (n) => {
@@ -410,7 +415,8 @@ function makeGeo(spin) {
   const v = new THREE.Vector3(), centre = new THREE.Vector3();
   let wasOn = false, uiOn = false;
   const showUi = (v) => { if (v !== uiOn) { uiOn = v; ui.hidden = !v; } };
-  const update = (dt, t, gw, camera, vw, vh, sx, sy, sr, scale) => {
+  let lastTint = -1;
+  const update = (dt, t, gw, tint, camera, vw, vh, sx, sy, sr, scale) => {
     const on = gw > 0.003;
     group.visible = on;
     if (!on) {
@@ -419,8 +425,13 @@ function makeGeo(spin) {
     }
     wasOn = true;
     for (const [m, o] of fades) m.opacity = o * gw;
+    if (tint !== lastTint) {
+      lastTint = tint;
+      dotMat.uniforms.uTint.value = tint;
+      for (const [m, c] of tints) m.color.copy(c).lerp(white, tint);
+    }
     dotMat.uniforms.uAlpha.value = gw;
-    dotMat.uniforms.uScale.value = scale * (vw < 760 ? 1.15 : 1);
+    dotMat.uniforms.uScale.value = scale * (vw < 760 ? 1.15 : 1) * (1 + tint * 0.4); // bolder on the smaller hero ball
     if (!reduce) movePackets(dt);
     for (const p of pins) {
       p.hover += ((focus === p.c.id ? 1 : 0) - p.hover) * Math.min(1, dt * 8);
@@ -436,6 +447,7 @@ function makeGeo(spin) {
     if (lw <= 0) { if (focus) close(); return; }
     group.updateWorldMatrix(true, false);
     centre.setFromMatrixPosition(group.matrixWorld);
+    let below = 0; // lowest label edge, so the hero card can open under the labels
     for (const p of pins) {
       v.copy(p.top).applyMatrix4(group.matrixWorld);
       const facing = v.clone().sub(centre).normalize().z;
@@ -444,15 +456,19 @@ function makeGeo(spin) {
       const half = p.w / 2 + 8; // keep the label on screen
       const x = Math.min(vw - half, Math.max(half, (v.x * 0.5 + 0.5) * vw)), y = (-v.y * 0.5 + 0.5) * vh;
       const o = lw * clamp01((facing + 0.1) * 4);
-      p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${Math.max(96, y - 12).toFixed(1)}px, 0) translate(-50%, -100%)`; // clear of the nav
+      const ly = Math.max(96, y - 12); // clear of the nav
+      p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -100%)`;
+      if (o > 0.05) below = Math.max(below, ly);
       const q = Math.round(o * 50), vis = q > 2;
       if (q !== p.shown) { p.shown = q; p.el.style.opacity = (q / 50).toFixed(2); }
       if (vis !== p.vis) { p.vis = vis; p.el.style.visibility = vis ? '' : 'hidden'; }
     }
-    // the card sits beside the globe on wide screens (a bottom sheet on phones)
+    // the card sits by the ball on wide screens (a bottom sheet on phones): to its
+    // left in Events; in the hero, under the labels so the intro stays readable
     if (focus && vw >= 760) {
-      const left = Math.max(16, sx - sr * 0.5 - cardW);
-      const top = Math.min(vh - cardH - 16, Math.max(80, sy - cardH * 0.5));
+      const hero = tint > 0.4;
+      const left = hero ? Math.max(16, Math.min(vw - cardW - 16, sx - cardW * 0.5)) : Math.max(16, sx - sr * 0.5 - cardW);
+      const top = Math.min(vh - cardH - 16, Math.max(80, hero ? below + 14 : sy - cardH * 0.5));
       card.style.transform = `translate3d(${left.toFixed(0)}px, ${top.toFixed(0)}px, 0)`;
     } else if (focus) card.style.transform = '';
   };
@@ -675,8 +691,10 @@ function init() {
     const p = b === a ? 0 : sDisp - a;
     const pe = smooth(p);
     const A = STATES[a], B = STATES[b];
-    // how much of the Events globe (with its pins and route) is showing
-    const gw = ((A.shape === 'globe' ? 1 - pe : 0) + (b !== a && B.shape === 'globe' ? pe : 0)) * smooth(intro);
+    // how much of the Bristol and Muscat pins and route is showing (hero and Events)
+    const pinsA = A.pins !== undefined, pinsB = b !== a && B.pins !== undefined;
+    const gw = ((pinsA ? 1 - pe : 0) + (pinsB ? pe : 0)) * smooth(intro);
+    const tint = pinsA && pinsB ? lerp(A.pins, B.pins, pe) : pinsA ? A.pins : pinsB ? B.pins : 0;
 
     // scroll speed spins the orb a little faster
     const sv = (scrollPos - lastScroll) / Math.max(dt, 1e-3); lastScroll = scrollPos;
@@ -731,7 +749,7 @@ function init() {
       wrapY = null;
       spin.rotation.set(rx, ry, rz);
     }
-    geoFx.update(dt, t, gw, camera, vw, vh, sx, sy, sr, scale);
+    geoFx.update(dt, t, gw, tint, camera, vw, vh, sx, sy, sr, scale);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
