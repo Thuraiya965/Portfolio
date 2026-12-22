@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261222" />
   <script>
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('reduce-motion');
     // if the 3D scene hasn't started in 5s, show the flat version
@@ -23,21 +23,26 @@
       if (r.classList.contains('is-booting')) { r.classList.remove('is-booting'); r.classList.add('no-webgl'); }
     }, 5000);
   </script>
+  <!-- ?v= on the site's own files: bump it on every update, so a browser never
+       mixes a new page with old cached scripts (GitHub Pages lets them cache for 10 min) -->
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "./js/glyphs.js": "./js/glyphs.js?v=20261222",
+      "./js/data.js": "./js/data.js?v=20261222",
+      "./js/land.js": "./js/land.js?v=20261222"
     } }
   </script>
   <!-- fetch the 3D library and every module straight away, in parallel, instead of one after another -->
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js" crossorigin />
-  <link rel="modulepreload" href="js/glyphs.js" />
-  <link rel="modulepreload" href="js/data.js" />
-  <script type="module" src="js/app.js"></script>
-  <script type="module" src="js/orbit.js"></script>
-  <script type="module" src="js/route.js"></script>
-  <script type="module" src="js/orb.js"></script>
+  <link rel="modulepreload" href="js/glyphs.js?v=20261222" />
+  <link rel="modulepreload" href="js/data.js?v=20261222" />
+  <script type="module" src="js/app.js?v=20261222"></script>
+  <script type="module" src="js/orbit.js?v=20261222"></script>
+  <script type="module" src="js/route.js?v=20261222"></script>
+  <script type="module" src="js/orb.js?v=20261222"></script>
 </head>
 <body>
   <a class="skip" href="#projects">Skip to projects</a>

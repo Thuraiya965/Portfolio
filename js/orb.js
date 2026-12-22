@@ -693,7 +693,7 @@ function init() {
     const A = STATES[a], B = STATES[b];
     // how much of the Bristol and Muscat pins and route is showing (hero and Events)
     const pinsA = A.pins !== undefined, pinsB = b !== a && B.pins !== undefined;
-    const gw = ((pinsA ? 1 - pe : 0) + (pinsB ? pe : 0)) * smooth(intro);
+    const gw = ((pinsA ? 1 - pe : 0) + (pinsB ? pe : 0)) * smooth(clamp01(intro * 1.6)); // pins arrive with the ball
     const tint = pinsA && pinsB ? lerp(A.pins, B.pins, pe) : pinsA ? A.pins : pinsB ? B.pins : 0;
 
     // scroll speed spins the orb a little faster

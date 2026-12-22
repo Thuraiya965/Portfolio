@@ -338,10 +338,16 @@ main { position: relative; overflow-x: clip; } /* sections slide in from the sid
 .route-stop.on .route-stop-ring { opacity: .45; transform: scale(1); }
 .route-end.on .route-stop-dot { fill: var(--surface); }
 .route-end.on .route-end-core { fill: var(--sc); }
-.route-head { color: var(--hc, var(--violet)); transition: opacity .3s; }
+/* the drawn part of the road: a fixed drawing seen through a moving window (js/route.js) */
+.route-reveal { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: hidden; will-change: transform; }
+.route-reveal > div { will-change: transform; }
+.route-reveal .route { position: static; display: block; }
+/* the pen at the tip of the road */
+.route-head { position: absolute; left: 0; top: 0; z-index: 1; width: 0; height: 0; pointer-events: none; will-change: transform; transition: opacity .3s; }
 .route-head.hide { opacity: 0; }
-.route-core { fill: var(--hc, var(--violet)); stroke: #fff; stroke-width: 2.5; }
-.route-halo { fill: var(--hc, var(--violet)); opacity: .18; transform-box: fill-box; transform-origin: center; animation: route-pulse 2.2s var(--inout) infinite; }
+.route-head i { position: absolute; border-radius: 50%; background: var(--hc, var(--violet)); }
+.route-core { left: -7.25px; top: -7.25px; width: 14.5px; height: 14.5px; box-shadow: 0 0 0 2.5px #fff inset; border: 0; }
+.route-halo { left: -13px; top: -13px; width: 26px; height: 26px; opacity: .18; animation: route-pulse 2.2s var(--inout) infinite; }
 @keyframes route-pulse { 0%, 100% { transform: scale(.7); opacity: .28; } 50% { transform: scale(1.35); opacity: .08; } }
 .route.compact .route-road { stroke-width: 12; }
 .route.compact .route-glow { stroke-width: 8; }

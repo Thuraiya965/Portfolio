@@ -25,13 +25,31 @@ if (main) {
   const layer = mk('g', { 'clip-path': 'url(#route-clip)' }, svg);
   const road = mk('path', { class: 'route-road' }, layer);
   const lane = mk('path', { class: 'route-lane' }, layer);
-  const glow = mk('path', { class: 'route-glow' }, layer);
-  const ink = mk('path', { class: 'route-ink' }, layer);
-  const stopsG = mk('g', { class: 'route-stops' }, layer);
-  const head = mk('g', { class: 'route-head' }, layer);
-  mk('circle', { class: 'route-halo', r: 13 }, head);
-  mk('circle', { class: 'route-core', r: 6 }, head);
-  main.prepend(svg);
+
+  // The coloured line is drawn once, complete, in its own svg, and revealed down
+  // to the pen with two opposite translations: the window moves, the drawing
+  // stays put. The route only ever goes downwards, so "drawn up to length L" is
+  // the same as "everything above the pen". Animating the dash of a path as tall
+  // as the page made the browser repaint the whole page on every scrolled frame.
+  const reveal = document.createElement('div');
+  reveal.className = 'route-reveal';
+  reveal.setAttribute('aria-hidden', 'true');
+  const revealIn = document.createElement('div');
+  reveal.append(revealIn);
+  const inkSvg = mk('svg', { class: 'route route-inked', focusable: 'false' });
+  revealIn.append(inkSvg);
+  const inkLayer = mk('g', { 'clip-path': 'url(#route-clip)' }, inkSvg);
+  const glow = mk('path', { class: 'route-glow' }, inkLayer);
+  const ink = mk('path', { class: 'route-ink' }, inkLayer);
+  // the numbered stops sit above the line
+  const stopsSvg = mk('svg', { class: 'route route-top', 'aria-hidden': 'true', focusable: 'false' });
+  const stopsG = mk('g', { class: 'route-stops', 'clip-path': 'url(#route-clip)' }, stopsSvg);
+  // the pen: plain html, so moving it and its pulse never repaint anything
+  const head = document.createElement('div');
+  head.className = 'route-head hide';
+  head.setAttribute('aria-hidden', 'true');
+  head.innerHTML = '<i class="route-halo"></i><i class="route-core"></i>';
+  main.prepend(svg, reveal, stopsSvg, head);
 
   // position of an element inside <main>, ignoring css transforms
   const pos = (node) => {
@@ -40,7 +58,7 @@ if (main) {
     return { x, y };
   };
 
-  let maxScroll = 0, sy = scrollY;
+  let maxScroll = 0, sy = scrollY, routeH = 0, lastCut = null, lastHead = '', lastColor = '', lastHide = null;
   let total = 0, mainY = 0, ys = [], xs = [], stops = [], step = 6, compact = false;
 
   // y -> length along the route (the route only ever moves downwards)
@@ -60,8 +78,9 @@ if (main) {
   const build = () => {
     const W = main.clientWidth, H = main.offsetHeight;
     mainY = main.getBoundingClientRect().top + scrollY;
-    svg.setAttribute('width', W); svg.setAttribute('height', H);
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    for (const g of [svg, inkSvg, stopsSvg]) { g.setAttribute('width', W); g.setAttribute('height', H); g.setAttribute('viewBox', `0 0 ${W} ${H}`); }
+    reveal.style.width = W + 'px'; reveal.style.height = H + 'px';
+    routeH = H;
     grad.setAttribute('y2', H);
 
     const secs = [...main.querySelectorAll(':scope > .sec')];
@@ -137,7 +156,6 @@ if (main) {
       const f = Math.min(1, Math.max(0, (L - pl[j]) / Math.max(1e-6, pl[j + 1] - pl[j])));
       xs.push(px[j] + (px[j + 1] - px[j]) * f); ys.push(py[j] + (py[j + 1] - py[j]) * f);
     }
-    for (const p of [glow, ink]) { p.style.strokeDasharray = `${total} ${total + 10}`; }
 
     // colour changes along the road, one colour per section
     grad.replaceChildren();
@@ -162,6 +180,8 @@ if (main) {
     stops.push({ len: total, node: fin, color: last.color, end: true });
 
     svg.classList.toggle('compact', compact);
+    inkSvg.classList.toggle('compact', compact);
+    lastCut = null;
     maxScroll = document.documentElement.scrollHeight - innerHeight;
   };
 
@@ -175,7 +195,14 @@ if (main) {
     // very end of the road during the last screen of scrolling
     const tip = sy + vh * 0.62 + vh * 0.38 * clamp01((sy - (maxScroll - vh)) / vh);
     const len = reduce ? total : lengthAtY(tip - mainY);
-    ink.style.strokeDashoffset = glow.style.strokeDashoffset = (total - len).toFixed(1);
+    const [hx, hy] = pointAt(len);
+    // reveal everything above the pen (all of it at the end, none before the start)
+    const cut = Math.round(len >= total - 0.5 ? routeH + 40 : len <= 0 ? -40 : hy);
+    if (cut !== lastCut) {
+      lastCut = cut;
+      reveal.style.transform = `translate3d(0, ${cut - routeH}px, 0)`;
+      revealIn.style.transform = `translate3d(0, ${routeH - cut}px, 0)`;
+    }
 
     let color = stops[0].color;
     for (const s of stops) {
@@ -183,10 +210,11 @@ if (main) {
       s.node.classList.toggle('on', on);
       if (on && !s.end) color = s.color;
     }
-    const [hx, hy] = pointAt(len);
-    head.setAttribute('transform', `translate(${hx.toFixed(1)} ${hy.toFixed(1)})`);
-    head.style.setProperty('--hc', color);
-    head.classList.toggle('hide', reduce || len < 2 || len >= total - 1);
+    const at = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0)`;
+    if (at !== lastHead) { lastHead = at; head.style.transform = at; }
+    if (color !== lastColor) { lastColor = color; head.style.setProperty('--hc', color); }
+    const hide = reduce || len < 2 || len >= total - 1;
+    if (hide !== lastHide) { lastHide = hide; head.classList.toggle('hide', hide); }
   };
   const queue = () => { if (!raf) raf = requestAnimationFrame(update); };
   const rebuild = () => { dirty = true; queue(); };
